@@ -9,11 +9,11 @@ public import Mathlib.Topology.Defs.Filter
 public import Mathlib.Order.LiminfLimsup
 
 /-!
-# Gamma Convergence
+# Γ-convergence
 
-This file formalizes Gamma Convergence.
+This file formalizes Γ-convergence.
 
-... TODO
+TODO
 
 -/
 
@@ -25,7 +25,7 @@ open Filter Set
 protected theorem Filter.HasBasis.biSup_mem {ι X β : Type*} [CompleteLattice β]
     {l : Filter X} {p : ι → Prop} {s : ι → Set X} {f : Set X → β}
     (h : l.HasBasis p s) (hf : Antitone f) :
-    ⨆ t ∈ l, f t = ⨆ (i) (_ : p i), f (s i) :=
+    ⨆ t ∈ l, f t = ⨆ i, ⨆ (_ : p i), f (s i) :=
   h.biInf_mem hf.dual_right
 
 namespace GammaConvergence
@@ -127,7 +127,7 @@ theorem gammaLimsup_top : gammaLimsup F l ⊤ = limsup (fun i ↦ ⨅ y, F i y) 
   rw [← principal_univ, gammaLimsup_principal]
   simp
 
-theorem gammaLiminf_map {γ : Type*} (u : γ → X) (m : Filter γ) :
+theorem gammaLiminf_map_eq_gammaLiminf_comp {γ : Type*} (u : γ → X) (m : Filter γ) :
     gammaLiminf F l (map u m) = gammaLiminf (fun i ↦ F i ∘ u) l m := by
   have hb : (map u m).HasBasis (· ∈ m) (u '' ·) := m.basis_sets.map u
   unfold gammaLiminf
@@ -136,7 +136,7 @@ theorem gammaLiminf_map {γ : Type*} (u : γ → X) (m : Filter γ) :
   simp_rw [iInf_image]
   rfl
 
-theorem gammaLimsup_map {γ : Type*} (u : γ → X) (m : Filter γ) :
+theorem gammaLimsup_map_eq_gammaLimsup_comp {γ : Type*} (u : γ → X) (m : Filter γ) :
     gammaLimsup F l (map u m) = gammaLimsup (fun i ↦ F i ∘ u) l m := by
   have hb : (map u m).HasBasis (· ∈ m) (u '' ·) := m.basis_sets.map u
   unfold gammaLimsup
