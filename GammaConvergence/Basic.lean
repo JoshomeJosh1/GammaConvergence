@@ -65,9 +65,7 @@ theorem GammaTendsto.unique {a b : β} (ha : GammaTendsto F l l' a) (hb : GammaT
 
 theorem gammaLiminf_le_gammaLimsup (F : ι → X → β) (l : Filter ι) [NeBot l] (l' : Filter X) :
     gammaLiminf F l l' ≤ gammaLimsup F l l' := by
-  unfold gammaLiminf gammaLimsup
-  apply iSup₂_mono
-  intro U _
+  refine iSup₂_mono fun U _ ↦ ?_
   exact liminf_le_limsup
 
 theorem gammaTendsto_of_le_gammaLiminf_of_gammaLimsup_le
@@ -75,6 +73,8 @@ theorem gammaTendsto_of_le_gammaLiminf_of_gammaLimsup_le
     GammaTendsto F l l' b := by
   have := gammaLiminf_le_gammaLimsup F l l'
   exact ⟨le_antisymm (this.trans hsup) hinf, le_antisymm hsup (hinf.trans this)⟩
+
+/-! ### Monotonicity -/
 
 theorem antitone_gammaLiminf (F : ι → X → β) (l : Filter ι) : Antitone (gammaLiminf F l) := by
   intro l₁ l₂ h
@@ -99,6 +99,43 @@ theorem antitone_limsup_biInf (F : ι → X → β) (l : Filter ι) :
   refine limsup_le_limsup ?_
   filter_upwards with i
   exact biInf_mono hUV
+
+/-- The Γ-lower limit is antitone in the index filter `l`. -/
+theorem gammaLiminf_le_gammaLiminf_of_le {l₁ l₂ : Filter ι} (h : l₁ ≤ l₂) :
+    gammaLiminf F l₂ l' ≤ gammaLiminf F l₁ l' := by
+  refine iSup₂_mono fun U _ ↦ ?_
+  exact liminf_le_liminf_of_le h
+
+/-- The Γ-upper limit is monotone in the index filter `l`. -/
+theorem gammaLimsup_le_gammaLimsup_of_le {l₁ l₂ : Filter ι} (h : l₁ ≤ l₂) :
+    gammaLimsup F l₁ l' ≤ gammaLimsup F l₂ l' := by
+  refine iSup₂_mono fun U _ ↦ ?_
+  exact limsup_le_limsup_of_le h
+
+/-- Γ-convergence passes to finer index filters `l₁ ≤ l₂`. -/
+theorem GammaTendsto.mono_left {l₁ l₂ : Filter ι} [NeBot l₁] (h : GammaTendsto F l₂ l' b)
+    (hl : l₁ ≤ l₂) : GammaTendsto F l₁ l' b :=
+  gammaTendsto_of_le_gammaLiminf_of_gammaLimsup_le
+    (h.gammaLiminf_eq ▸ gammaLiminf_le_gammaLiminf_of_le hl)
+    (h.gammaLimsup_eq ▸ gammaLimsup_le_gammaLimsup_of_le hl)
+
+/-- The Γ-lower limit is monotone in the family `F`. -/
+theorem gammaLiminf_le_gammaLiminf {G : ι → X → β} (h : ∀ᶠ i in l, F i ≤ G i) :
+    gammaLiminf F l l' ≤ gammaLiminf G l l' := by
+  refine iSup₂_mono fun U _ ↦ ?_
+  refine liminf_le_liminf ?_
+  filter_upwards [h] with i hFGi
+  refine iInf₂_mono fun x _ ↦ ?_
+  exact hFGi x
+
+/-- The Γ-upper limit is monotone in the family `F`. -/
+theorem gammaLimsup_le_gammaLimsup {G : ι → X → β} (h : ∀ᶠ i in l, F i ≤ G i) :
+    gammaLimsup F l l' ≤ gammaLimsup G l l' := by
+  refine iSup₂_mono fun U _ ↦ ?_
+  refine limsup_le_limsup ?_
+  filter_upwards [h] with i hFGi
+  refine iInf₂_mono fun x _ ↦ ?_
+  exact hFGi x
 
 /-! ### Special filters -/
 
@@ -193,16 +230,14 @@ theorem gammaLimsup_le_limsup {x : X} (hx : pure x ≤ l') :
 
 theorem gammaLiminf_join_le_liminf_gammaLiminf (L : Filter (Filter X)) :
     gammaLiminf F l (join L) ≤ liminf (fun g ↦ gammaLiminf F l g) L := by
-  apply iSup₂_le
-  intro U hU
+  refine iSup₂_le fun U hU ↦ ?_
   refine le_liminf_of_le (h := ?_)
   filter_upwards [mem_join.mp hU] with g hg
   exact liminf_biInf_le_gammaLiminf hg
 
 theorem gammaLimsup_join_le_liminf_gammaLimsup (L : Filter (Filter X)) :
     gammaLimsup F l (join L) ≤ liminf (fun g ↦ gammaLimsup F l g) L := by
-  apply iSup₂_le
-  intro U hU
+  refine iSup₂_le fun U hU ↦ ?_
   refine le_liminf_of_le (h := ?_)
   filter_upwards [mem_join.mp hU] with g hg
   exact limsup_biInf_le_gammaLimsup hg
