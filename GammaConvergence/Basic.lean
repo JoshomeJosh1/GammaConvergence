@@ -5,7 +5,8 @@ Authors: Joshua Fadelle
 -/
 module
 
-public import Mathlib.Topology.Defs.Filter
+public import Mathlib.Topology.Semicontinuity.Defs
+public import Mathlib.Topology.NhdsWithin
 public import Mathlib.Order.LiminfLimsup
 
 /-!
@@ -19,7 +20,7 @@ TODO
 
 @[expose] public section
 
-open Filter Set
+open Filter Topology Set
 
 -- TODO: upstream to `Mathlib/Order/Filter/Bases/Basic.lean` (e.g. via `to_dual`)
 protected theorem Filter.HasBasis.biSup_mem {ι X β : Type*} [CompleteLattice β]
@@ -28,9 +29,13 @@ protected theorem Filter.HasBasis.biSup_mem {ι X β : Type*} [CompleteLattice �
     ⨆ t ∈ l, f t = ⨆ i, ⨆ (_ : p i), f (s i) :=
   h.biInf_mem hf.dual_right
 
-namespace GammaConvergence
+variable {ι X β : Type*} {F : ι → X → β} {l : Filter ι} {l' : Filter X} {b : β}
 
-variable {ι X β : Type*} [CompleteLattice β]
+section CompleteLattice
+
+variable [CompleteLattice β]
+
+/-! ### Definitions -/
 
 /-- The Γ-lower limit of a family of functions `F : ι → X → β`
 along a filter `l : Filter ι`, with respect to a filter `l' : Filter X`. -/
@@ -48,7 +53,7 @@ structure GammaTendsto (F : ι → X → β) (l : Filter ι) (l' : Filter X) (b 
   gammaLiminf_eq : gammaLiminf F l l' = b
   gammaLimsup_eq : gammaLimsup F l l' = b
 
-variable {F : ι → X → β} {l : Filter ι} {l' : Filter X} {b : β}
+/-! ### Basic properties -/
 
 theorem GammaTendsto.gammaLiminf_eq_gammaLimsup (h : GammaTendsto F l l' b) :
     gammaLiminf F l l' = gammaLimsup F l l' :=
@@ -84,19 +89,24 @@ theorem antitone_gammaLimsup (F : ι → X → β) (l : Filter ι) : Antitone (g
 theorem antitone_liminf_biInf (F : ι → X → β) (l : Filter ι) :
     Antitone fun U : Set X ↦ liminf (fun i ↦ ⨅ y ∈ U, F i y) l := by
   intro U V hUV
-  exact liminf_le_liminf (Eventually.of_forall fun _ ↦ biInf_mono hUV)
+  refine liminf_le_liminf ?_
+  filter_upwards with i
+  exact biInf_mono hUV
 
 theorem antitone_limsup_biInf (F : ι → X → β) (l : Filter ι) :
     Antitone fun U : Set X ↦ limsup (fun i ↦ ⨅ y ∈ U, F i y) l := by
   intro U V hUV
-  exact limsup_le_limsup (Eventually.of_forall fun _ ↦ biInf_mono hUV)
+  refine limsup_le_limsup ?_
+  filter_upwards with i
+  exact biInf_mono hUV
+
+/-! ### Special filters -/
 
 @[simp]
 theorem gammaLiminf_principal (s : Set X) :
     gammaLiminf F l (𝓟 s) = liminf (fun i ↦ ⨅ y ∈ s, F i y) l := by
   unfold gammaLiminf
   simp_rw [mem_principal]
-  -- the supremum of an antitone function over super sets of 's' is attained at 's'
   exact biSup_ge_eq_of_antitone (antitone_liminf_biInf F l) s
 
 @[simp]
@@ -104,7 +114,6 @@ theorem gammaLimsup_principal (s : Set X) :
     gammaLimsup F l (𝓟 s) = limsup (fun i ↦ ⨅ y ∈ s, F i y) l := by
   unfold gammaLimsup
   simp_rw [mem_principal]
-  -- the supremum of an antitone function over super sets of 's' is attained at 's'
   exact biSup_ge_eq_of_antitone (antitone_limsup_biInf F l) s
 
 @[simp]
@@ -127,11 +136,21 @@ theorem gammaLimsup_top : gammaLimsup F l ⊤ = limsup (fun i ↦ ⨅ y, F i y) 
   rw [← principal_univ, gammaLimsup_principal]
   simp
 
+@[simp]
+theorem gammaLiminf_bot : gammaLiminf F l ⊥ = ⊤ := by
+  rw [← principal_empty, gammaLiminf_principal]
+  simp
+
+/-- Unlike `gammaLiminf_bot`, this needs `l ≠ ⊥` since along `l = ⊥` every limsup is `⊥`. -/
+@[simp]
+theorem gammaLimsup_bot [NeBot l] : gammaLimsup F l ⊥ = ⊤ := by
+  rw [← principal_empty, gammaLimsup_principal]
+  simp
+
 theorem gammaLiminf_map_eq_gammaLiminf_comp {γ : Type*} (u : γ → X) (m : Filter γ) :
     gammaLiminf F l (map u m) = gammaLiminf (fun i ↦ F i ∘ u) l m := by
   have hb : (map u m).HasBasis (· ∈ m) (u '' ·) := m.basis_sets.map u
   unfold gammaLiminf
-  -- the supremum of an antitone function over a filter is attained along a basis
   rw [hb.biSup_mem (antitone_liminf_biInf F l)]
   simp_rw [iInf_image]
   rfl
@@ -140,7 +159,6 @@ theorem gammaLimsup_map_eq_gammaLimsup_comp {γ : Type*} (u : γ → X) (m : Fil
     gammaLimsup F l (map u m) = gammaLimsup (fun i ↦ F i ∘ u) l m := by
   have hb : (map u m).HasBasis (· ∈ m) (u '' ·) := m.basis_sets.map u
   unfold gammaLimsup
-  -- the supremum of an antitone function over a filter is attained along a basis
   rw [hb.biSup_mem (antitone_limsup_biInf F l)]
   simp_rw [iInf_image]
   rfl
@@ -173,4 +191,128 @@ theorem gammaLimsup_le_limsup {x : X} (hx : pure x ≤ l') :
   rw [← gammaLimsup_pure]
   exact antitone_gammaLimsup F l hx
 
-end GammaConvergence
+theorem gammaLiminf_join_le_liminf_gammaLiminf (L : Filter (Filter X)) :
+    gammaLiminf F l (join L) ≤ liminf (fun g ↦ gammaLiminf F l g) L := by
+  apply iSup₂_le
+  intro U hU
+  refine le_liminf_of_le (h := ?_)
+  filter_upwards [mem_join.mp hU] with g hg
+  exact liminf_biInf_le_gammaLiminf hg
+
+theorem gammaLimsup_join_le_liminf_gammaLimsup (L : Filter (Filter X)) :
+    gammaLimsup F l (join L) ≤ liminf (fun g ↦ gammaLimsup F l g) L := by
+  apply iSup₂_le
+  intro U hU
+  refine le_liminf_of_le (h := ?_)
+  filter_upwards [mem_join.mp hU] with g hg
+  exact limsup_biInf_le_gammaLimsup hg
+
+theorem gammaLiminf_bind_le_liminf_gammaLiminf {γ : Type*} (m : Filter γ) (L : γ → Filter X) :
+    gammaLiminf F l (m.bind L) ≤ liminf (fun z ↦ gammaLiminf F l (L z)) m :=
+  gammaLiminf_join_le_liminf_gammaLiminf (map L m)
+
+theorem gammaLimsup_bind_le_liminf_gammaLimsup {γ : Type*} (m : Filter γ) (L : γ → Filter X) :
+    gammaLimsup F l (m.bind L) ≤ liminf (fun z ↦ gammaLimsup F l (L z)) m :=
+  gammaLimsup_join_le_liminf_gammaLimsup (map L m)
+
+section Topology
+
+variable [TopologicalSpace X]
+
+-- TODO: upstream to `Mathlib/Topology/NhdsWithin.lean`
+@[simp]
+theorem nhdsWithin_bind_nhdsWithin (s : Set X) (x : X) :
+    (𝓝[s] x).bind (𝓝[s] ·) = 𝓝[s] x :=
+  Filter.ext fun _ ↦ eventually_mem_nhdsWithin_iff
+
+/-! ### Lower semicontinuity of the Γ-limits -/
+
+theorem gammaLiminf_nhdsWithin_le_liminf_gammaLiminf (s : Set X) (x : X) :
+    gammaLiminf F l (𝓝[s] x) ≤ liminf (fun x' ↦ gammaLiminf F l (𝓝[s] x')) (𝓝[s] x) := by
+  conv_lhs => rw [← nhdsWithin_bind_nhdsWithin]
+  exact gammaLiminf_bind_le_liminf_gammaLiminf _ _
+
+theorem gammaLimsup_nhdsWithin_le_liminf_gammaLimsup (s : Set X) (x : X) :
+    gammaLimsup F l (𝓝[s] x) ≤ liminf (fun x' ↦ gammaLimsup F l (𝓝[s] x')) (𝓝[s] x) := by
+  conv_lhs => rw [← nhdsWithin_bind_nhdsWithin]
+  exact gammaLimsup_bind_le_liminf_gammaLimsup _ _
+
+theorem semicontinuousWithinAt_gammaLiminf_nhdsWithin (s : Set X) (x : X) :
+    SemicontinuousWithinAt (fun x y ↦ ¬ gammaLiminf F l (𝓝[s] x) ≤ y) s x := by
+  rw [semicontinuousWithinAt_iff_frequently]
+  push Not
+  intro y hy
+  exact (gammaLiminf_nhdsWithin_le_liminf_gammaLiminf s x).trans (liminf_le_of_frequently_le' hy)
+
+theorem semicontinuousWithinAt_gammaLimsup_nhdsWithin (s : Set X) (x : X) :
+    SemicontinuousWithinAt (fun x y ↦ ¬ gammaLimsup F l (𝓝[s] x) ≤ y) s x := by
+  rw [semicontinuousWithinAt_iff_frequently]
+  push Not
+  intro y hy
+  exact (gammaLimsup_nhdsWithin_le_liminf_gammaLimsup s x).trans (liminf_le_of_frequently_le' hy)
+
+theorem semicontinuousOn_gammaLiminf_nhdsWithin (s : Set X) :
+    SemicontinuousOn (fun x y ↦ ¬ gammaLiminf F l (𝓝[s] x) ≤ y) s :=
+  fun x _ ↦ semicontinuousWithinAt_gammaLiminf_nhdsWithin s x
+
+theorem semicontinuousOn_gammaLimsup_nhdsWithin (s : Set X) :
+    SemicontinuousOn (fun x y ↦ ¬ gammaLimsup F l (𝓝[s] x) ≤ y) s :=
+  fun x _ ↦ semicontinuousWithinAt_gammaLimsup_nhdsWithin s x
+
+theorem gammaLiminf_nhds_le_liminf_gammaLiminf (x : X) :
+    gammaLiminf F l (𝓝 x) ≤ liminf (fun x' ↦ gammaLiminf F l (𝓝 x')) (𝓝 x) := by
+  simpa only [nhdsWithin_univ] using
+    gammaLiminf_nhdsWithin_le_liminf_gammaLiminf (F := F) (l := l) univ x
+
+theorem gammaLimsup_nhds_le_liminf_gammaLimsup (x : X) :
+    gammaLimsup F l (𝓝 x) ≤ liminf (fun x' ↦ gammaLimsup F l (𝓝 x')) (𝓝 x) := by
+  simpa only [nhdsWithin_univ] using
+    gammaLimsup_nhdsWithin_le_liminf_gammaLimsup (F := F) (l := l) univ x
+
+theorem semicontinuous_gammaLiminf_nhds :
+    Semicontinuous (fun x y ↦ ¬ gammaLiminf F l (𝓝 x) ≤ y) := by
+  simpa only [nhdsWithin_univ, semicontinuousOn_univ_iff] using
+    semicontinuousOn_gammaLiminf_nhdsWithin (F := F) (l := l) univ
+
+theorem semicontinuous_gammaLimsup_nhds :
+    Semicontinuous (fun x y ↦ ¬ gammaLimsup F l (𝓝 x) ≤ y) := by
+  simpa only [nhdsWithin_univ, semicontinuousOn_univ_iff] using
+    semicontinuousOn_gammaLimsup_nhdsWithin (F := F) (l := l) univ
+
+end Topology
+
+end CompleteLattice
+
+section CompleteLinearOrder
+
+variable [CompleteLinearOrder β] [TopologicalSpace X]
+
+theorem lowerSemicontinuousWithinAt_gammaLiminf_nhdsWithin (s : Set X) (x : X) :
+    LowerSemicontinuousWithinAt (fun x ↦ gammaLiminf F l (𝓝[s] x)) s x := by
+  simpa only [not_le] using
+    semicontinuousWithinAt_gammaLiminf_nhdsWithin (F := F) (l := l) s x
+
+theorem lowerSemicontinuousWithinAt_gammaLimsup_nhdsWithin (s : Set X) (x : X) :
+    LowerSemicontinuousWithinAt (fun x ↦ gammaLimsup F l (𝓝[s] x)) s x := by
+  simpa only [not_le] using
+    semicontinuousWithinAt_gammaLimsup_nhdsWithin (F := F) (l := l) s x
+
+theorem lowerSemicontinuousOn_gammaLiminf_nhdsWithin (s : Set X) :
+    LowerSemicontinuousOn (fun x ↦ gammaLiminf F l (𝓝[s] x)) s :=
+  fun x _ ↦ lowerSemicontinuousWithinAt_gammaLiminf_nhdsWithin s x
+
+theorem lowerSemicontinuousOn_gammaLimsup_nhdsWithin (s : Set X) :
+    LowerSemicontinuousOn (fun x ↦ gammaLimsup F l (𝓝[s] x)) s :=
+  fun x _ ↦ lowerSemicontinuousWithinAt_gammaLimsup_nhdsWithin s x
+
+theorem lowerSemicontinuous_gammaLiminf_nhds :
+    LowerSemicontinuous fun x ↦ gammaLiminf F l (𝓝 x) := by
+  simpa only [nhdsWithin_univ, lowerSemicontinuousOn_univ_iff] using
+    lowerSemicontinuousOn_gammaLiminf_nhdsWithin (F := F) (l := l) univ
+
+theorem lowerSemicontinuous_gammaLimsup_nhds :
+    LowerSemicontinuous fun x ↦ gammaLimsup F l (𝓝 x) := by
+  simpa only [nhdsWithin_univ, lowerSemicontinuousOn_univ_iff] using
+    lowerSemicontinuousOn_gammaLimsup_nhdsWithin (F := F) (l := l) univ
+
+end CompleteLinearOrder
